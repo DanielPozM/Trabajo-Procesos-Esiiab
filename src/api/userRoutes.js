@@ -52,6 +52,18 @@ export function userRoutes(service) {
         }
     });
 
+    // Estadísticas de partidas del propio usuario.
+    router.get('/me/stats', auth, async (req, res) => {
+        try {
+            const requester = await getRequester(req, res);
+            if (!requester) return;
+
+            res.json(await service.getStats(requester.id));
+        } catch (error) {
+            sendError(res, error, logError);
+        }
+    });
+
     // Seleccionar un color ya desbloqueado.
     router.patch('/me/dice-color', auth, async (req, res) => {
         try {

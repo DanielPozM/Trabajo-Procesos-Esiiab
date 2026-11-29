@@ -5,6 +5,7 @@ import {
     capRewardHistory,
     normalizeDiceColors
 } from '../lib/diceColors.js';
+import { recordMatchInUser } from '../lib/playerStats.js';
 
 export class UserRepositoryFirestore {
     constructor() {
@@ -200,6 +201,33 @@ export class UserRepositoryFirestore {
                 isNew,
                 user: { ...data, ...patch }
             };
+        });
+    }
+
+    /**
+     * Registra el resultado de una partida dentro de una transacción para
+     * que dos consultas simultáneas de la partida terminada no lo cuenten
+     * dos veces.
+     */
+    async recordMatchResult(userId, matchId, outcome) {
+        const docRef = this.collection.doc(String(userId));
+
+        return this.client.runTransaction(async transaction => {
+            const doc = await transaction.get(docRef);
+
+            if (!doc.exists) throw new Error('USER_NOT_FOUND');
+
+            const { recorded, stats, patch } = recordMatchInUser(
+                doc.data() || {},
+                matchId,
+                outcome
+            );
+
+            if (recorded) {
+                transaction.set(docRef, patch, { merge: true });
+            }
+
+            return { recorded, stats };
         });
     }
 

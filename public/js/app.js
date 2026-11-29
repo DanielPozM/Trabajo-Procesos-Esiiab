@@ -77,6 +77,7 @@ const headerUsername = document.getElementById('header-username');
 
 const usersContainer = document.getElementById('users-container');
 const diceColorsContainer = document.getElementById('dice-colors');
+const statsContainer = document.getElementById('stats-container');
 const alertContainer = document.getElementById('alert-container');
 
 const usersTitle = document.getElementById('users-title');
@@ -426,6 +427,7 @@ async function showDashboard(user) {
 
     showView(dashboardView);
     updateHeader(user);
+    loadStats();
 
     if (user.role === 'admin') {
         if (usersTitle) usersTitle.textContent = 'Usuarios registrados';
@@ -475,6 +477,81 @@ async function loadUsers(viewer) {
             </div>
         `;
     }
+}
+
+async function loadStats() {
+    if (!statsContainer) return;
+
+    statsContainer.innerHTML = `
+        <div class="loading">
+            Cargando estadísticas...
+        </div>
+    `;
+
+    try {
+        renderStats(await apiClient.getStats());
+    } catch (error) {
+        console.error(error);
+
+        statsContainer.innerHTML = `
+            <div class="empty-users">
+                <div class="empty-icon">📜</div>
+                <h3>No se pudieron cargar las estadísticas</h3>
+                <p>${escapeHtml(messageFor(error))}</p>
+            </div>
+        `;
+    }
+}
+
+function statCardHtml(value, label, detail = '') {
+    return `
+        <div class="stat-card">
+            <span class="stat-value">${escapeHtml(String(value))}</span>
+            <span class="stat-label">${escapeHtml(label)}</span>
+            ${detail
+                ? `<span class="stat-detail">${escapeHtml(detail)}</span>`
+                : ''}
+        </div>
+    `;
+}
+
+function renderStats(stats) {
+    if (!statsContainer) return;
+
+    if (!stats?.played) {
+        statsContainer.innerHTML = `
+            <div class="empty-users">
+                <div class="empty-icon">🎲</div>
+                <h3>Aún no has jugado ninguna partida</h3>
+                <p>Busca un rival y empieza a llenar tu bitácora.</p>
+            </div>
+        `;
+        return;
+    }
+
+    statsContainer.innerHTML = [
+        statCardHtml(stats.played, 'Partidas jugadas'),
+        statCardHtml(
+            stats.wins,
+            'Victorias',
+            stats.forfeitWins
+                ? `${stats.forfeitWins} por abandono del rival`
+                : ''
+        ),
+        statCardHtml(
+            stats.losses,
+            'Derrotas',
+            stats.forfeitLosses
+                ? `${stats.forfeitLosses} por abandonar`
+                : ''
+        ),
+        statCardHtml(`${stats.winRate}%`, 'Victorias / partidas'),
+        statCardHtml(
+            stats.currentStreak,
+            'Racha actual',
+            `Mejor racha: ${stats.bestStreak}`
+        )
+    ].join('');
 }
 
 function renderUsers(users, viewer) {

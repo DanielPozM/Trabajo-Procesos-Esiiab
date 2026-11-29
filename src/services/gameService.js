@@ -6,6 +6,7 @@ import {
     toPublicGame
 } from './liarsDice.js';
 import { rollDiceColor } from '../lib/diceColors.js';
+import { matchResultFor } from '../lib/playerStats.js';
 import { warn } from '../lib/logger.js';
 
 function attachPlayers(state, match) {
@@ -192,11 +193,58 @@ export class GameService {
         return reward;
     }
 
+    /**
+     * Suma la partida terminada a las estadísticas de los dos jugadores. El
+     * registro es idempotente por partida en el repositorio de usuarios, así
+     * que repetir la consulta (polling, reintentos) no cuenta dos veces. Si
+     * falla para un jugador (por ejemplo, porque ha borrado su cuenta) no se
+     * bloquea la partida ni las estadísticas del otro.
+     */
+    async _recordStats(match) {
+        const game = match?.game;
+
+        if (game?.status !== 'finished' || !game.winnerId) {
+            return;
+        }
+
+        if (!this.userService?.recordMatchResult) {
+            return;
+        }
+
+        const at = game.updatedAt || new Date(this.now()).toISOString();
+
+        for (const playerId of Object.keys(game.dice || {})) {
+            const outcome = matchResultFor(game, playerId);
+
+            if (!outcome) continue;
+
+            try {
+                await this.userService.recordMatchResult(
+                    playerId,
+                    match.id,
+                    { ...outcome, at }
+                );
+            } catch (error) {
+                warn(
+                    'No se pudieron guardar las estadísticas de la partida',
+                    match.id,
+                    playerId,
+                    error.message
+                );
+            }
+        }
+    }
+
+    async _finishSideEffects(match) {
+        await this._grantReward(match);
+        await this._recordStats(match);
+    }
+
     async getState(user, matchId) {
         const match = await this._loadMatch(user, matchId);
         const current = await this._ensureGame(match);
 
-        await this._grantReward(current);
+        await this._finishSideEffects(current);
 
         return this._view(current, user.id);
     }
@@ -211,7 +259,7 @@ export class GameService {
             // partida ya terminada) y devuelven el mismo estado. No hace falta
             // volver a escribirlo para no subir la versión sin motivo.
             if (nextGame === current.game) {
-                await this._grantReward(current);
+                await this._finishSideEffects(current);
 
                 return this._view(current, user.id);
             }
@@ -222,7 +270,7 @@ export class GameService {
                     expectedVersion: current.version ?? 0
                 });
 
-                await this._grantReward(saved);
+                await this._finishSideEffects(saved);
 
                 return this._view(saved, user.id);
             } catch (error) {

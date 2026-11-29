@@ -245,6 +245,7 @@ El script actualiza la contraseña, activa la cuenta y le asigna el rol `admin`.
 | `GET` | `/api/users/:id/active` | Solo admin | Comprueba si un usuario está activo. |
 | `GET` | `/api/users/me/dice-colors` | Autenticado | Catálogo de colores, desbloqueo y selección actual. |
 | `PATCH` | `/api/users/me/dice-color` | Autenticado | Selecciona un color desbloqueado `{ colorId }`. |
+| `GET` | `/api/users/me/stats` | Autenticado | Partidas jugadas, victorias, derrotas, abandonos, porcentaje y rachas. |
 | `DELETE` | `/api/users/:id` | Admin o el propio usuario | Elimina una cuenta. |
 | `POST` | `/api/matchmaking/join` | Autenticado | Entra en la cola o devuelve la partida asignada. |
 | `GET` | `/api/matchmaking/status` | Autenticado | Consulta si el jugador espera o ya tiene partida. |
