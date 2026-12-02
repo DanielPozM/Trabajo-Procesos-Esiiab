@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import express from 'express';
 
+import { authRoutes } from '../src/api/authRoutes.js';
+import { statusForError } from '../src/api/httpErrors.js';
 import { UserRepository } from '../src/repositories/userRepository.js';
 import { UserService } from '../src/services/userService.js';
 
@@ -420,4 +423,76 @@ test('un premio desbloquea el color una sola vez por partida', async () => {
 
     state = await service.selectDiceColor(user.id, 'green');
     assert.equal(state.selected, 'green');
+});
+
+test('rechaza contraseñas no textuales en registro y login con código controlado', async () => {
+    const { service, sent } = makeService();
+
+    for (const passwordInvalida of [12345678, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], {}, null]) {
+        await assert.rejects(
+            () => service.register('tipo@test.com', passwordInvalida),
+            err => {
+                assert.equal(err.message, 'PASSWORD_INVALID');
+                assert.equal(statusForError(err), 400);
+                return true;
+            }
+        );
+    }
+
+    await service.register('tipo@test.com', 'password123');
+    await service.verifyEmail(sent[0].token);
+
+    for (const passwordInvalida of [12345678, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']]) {
+        await assert.rejects(
+            () => service.authenticate('tipo@test.com', passwordInvalida),
+            err => {
+                assert.equal(err.message, 'INVALID_CREDENTIALS');
+                assert.equal(statusForError(err), 401);
+                return true;
+            }
+        );
+    }
+});
+
+test('POST /api/auth/register y /login devuelven 400 y 401 ante contraseñas numéricas o en array', async () => {
+    const { service, sent } = makeService();
+    const app = express();
+    app.use(express.json());
+    app.use('/api/auth', authRoutes(service));
+
+    const server = await new Promise(resolve => {
+        const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+        const base = `http://127.0.0.1:${server.address().port}/api/auth`;
+
+        for (const payload of [
+            { email: 'prueba@example.com', password: 12345678 },
+            { email: 'prueba@example.com', password: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] }
+        ]) {
+            const res = await fetch(`${base}/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            assert.equal(res.status, 400);
+            assert.deepEqual(await res.json(), { error: 'PASSWORD_INVALID' });
+        }
+
+        await service.register('prueba@example.com', 'password123');
+        await service.verifyEmail(sent[0].token);
+
+        const resLogin = await fetch(`${base}/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'prueba@example.com', password: 12345678 })
+        });
+
+        assert.equal(resLogin.status, 401);
+        assert.deepEqual(await resLogin.json(), { error: 'INVALID_CREDENTIALS' });
+    } finally {
+        await new Promise(resolve => server.close(resolve));
+    }
 });

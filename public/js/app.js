@@ -6,6 +6,7 @@ import { apiClient } from './apiClient.js';
 
 const ERROR_MESSAGES = {
     EMAIL_INVALID: 'El email no tiene un formato válido.',
+    PASSWORD_INVALID: 'La contraseña debe ser una cadena de texto válida.',
     PASSWORD_TOO_SHORT:
         'La contraseña debe tener al menos 8 caracteres.',
     PASSWORD_TOO_LONG: 'La contraseña es demasiado larga.',
