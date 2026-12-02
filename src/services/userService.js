@@ -134,7 +134,11 @@ export class UserService {
             throw new Error('EMAIL_INVALID');
         }
 
-        if (!password || password.length < MIN_PASSWORD_LENGTH) {
+        if (typeof password !== 'string') {
+            throw new Error('PASSWORD_INVALID');
+        }
+
+        if (password.length < MIN_PASSWORD_LENGTH) {
             throw new Error('PASSWORD_TOO_SHORT');
         }
 
@@ -291,8 +295,12 @@ export class UserService {
             throw new Error('INVALID_CREDENTIALS');
         }
 
+        if (typeof password !== 'string') {
+            throw new Error('INVALID_CREDENTIALS');
+        }
+
         const passwordOk = await bcrypt.compare(
-            password || '',
+            password,
             user.passwordHash
         );
 
