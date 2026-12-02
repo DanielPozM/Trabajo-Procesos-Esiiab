@@ -11,6 +11,7 @@ import {
     normalizeDiceColors,
     selectedDiceColor
 } from '../lib/diceColors.js';
+import { MATCH_RESULTS, publicStats } from '../lib/playerStats.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -46,6 +47,7 @@ function publicUser(user) {
         lastVerificationSentAt,
         oauthId,
         diceRewards,
+        gameStatsMatches,
         ...safe
     } = user;
 
@@ -440,6 +442,43 @@ export class UserService {
             matchId,
             colorId ?? null
         );
+    }
+
+    /**
+     * Estadísticas de partidas del usuario, con el porcentaje de victorias
+     * calculado.
+     */
+    async getStats(id) {
+        const user = await this.repository.findById(id);
+
+        if (!user) throw new Error('USER_NOT_FOUND');
+
+        return publicStats(user.gameStats);
+    }
+
+    /**
+     * Suma el resultado de una partida terminada a las estadísticas del
+     * jugador. El repositorio garantiza que cada partida cuenta una sola vez
+     * aunque se consulte varias veces.
+     */
+    async recordMatchResult(id, matchId, { result, forfeit = false, at } = {}) {
+        if (!matchId) throw new Error('MATCH_NOT_FOUND');
+
+        if (!MATCH_RESULTS.includes(result)) {
+            throw new Error('MATCH_RESULT_INVALID');
+        }
+
+        const { recorded, stats } = await this.repository.recordMatchResult(
+            id,
+            matchId,
+            {
+                result,
+                forfeit: Boolean(forfeit),
+                at: at || new Date().toISOString()
+            }
+        );
+
+        return { recorded, stats: publicStats(stats) };
     }
 
     async deleteUser(requesterId, targetId) {

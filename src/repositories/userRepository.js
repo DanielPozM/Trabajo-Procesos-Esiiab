@@ -6,6 +6,7 @@ import {
   capRewardHistory,
   normalizeDiceColors
 } from '../lib/diceColors.js';
+import { recordMatchInUser } from '../lib/playerStats.js';
 
 // By default use in-memory storage unless DB_FILE is provided.
 const DEFAULT_DB_FILE = process.env.DB_FILE ?? ':memory:';
@@ -151,6 +152,31 @@ export class UserRepository {
       isNew,
       user: updated
     };
+  }
+
+  /**
+   * Suma el resultado de una partida a las estadísticas del jugador, una
+   * sola vez por partida. Igual que el premio, en memoria es síncrono y no
+   * puede contarse dos veces.
+   */
+  async recordMatchResult(userId, matchId, outcome) {
+    const key = String(userId);
+    const existing = this.users.get(key);
+
+    if (!existing) throw new Error('USER_NOT_FOUND');
+
+    const { recorded, stats, patch } = recordMatchInUser(
+      existing,
+      matchId,
+      outcome
+    );
+
+    if (recorded) {
+      this.users.set(key, { ...existing, ...patch });
+      this._persist();
+    }
+
+    return { recorded, stats };
   }
 
   deleteById(id) {

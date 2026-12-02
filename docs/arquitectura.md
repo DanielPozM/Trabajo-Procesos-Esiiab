@@ -55,6 +55,7 @@ Descripción completa de cada operación en el [README](../README.md). "Activo" 
 | `GET` | `/api/users` | Solo administrador |
 | `GET` | `/api/users/me/dice-colors` | Autenticado |
 | `PATCH` | `/api/users/me/dice-color` | Autenticado |
+| `GET` | `/api/users/me/stats` | Autenticado |
 | `GET` | `/api/users/:id/active` | Solo administrador |
 | `DELETE` | `/api/users/:id` | Administrador o el propio usuario |
 | `POST` | `/api/matchmaking/join` | Autenticado y activo |

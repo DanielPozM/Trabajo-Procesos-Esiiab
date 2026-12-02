@@ -103,6 +103,10 @@ export const apiClient = {
         return request('/api/users/me/dice-colors');
     },
 
+    getStats() {
+        return request('/api/users/me/stats');
+    },
+
     selectDiceColor(colorId) {
         return request(
             '/api/users/me/dice-color',
