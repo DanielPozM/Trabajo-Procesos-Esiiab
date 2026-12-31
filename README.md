@@ -176,6 +176,7 @@ El repositorio incluye `.env.example` con los **nombres** de las variables, sin 
 | `FIRESTORE_COLLECTION` | Colección de usuarios. |
 | `SESSION_COLLECTION` | Colección de sesiones en Firestore. |
 | `MATCHMAKING_TTL_SECONDS` | Segundos que una entrada permanece válida en la cola. |
+| `TURN_TIMEOUT_SECONDS` | Segundos que tiene cada jugador para actuar; si no lo hace, el rival puede reclamar la victoria por tiempo. Por defecto, 60. |
 | `MATCHMAKING_COLLECTION` | Colección de la cola de emparejamiento. |
 | `MATCHES_COLLECTION` | Colección de partidas creadas. |
 | `INIT_ADMIN_EMAIL` | Email del administrador inicial. |

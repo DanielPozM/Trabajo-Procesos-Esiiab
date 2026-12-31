@@ -207,3 +207,37 @@ test('tras cancelar, el jugador puede volver a buscar partida', async () => {
     assert.equal(again.status, 'matched');
     assert.equal(again.match.status, 'active');
 });
+
+test('el rival puede reclamar la victoria cuando el turno supera el tiempo límite', async () => {
+    let clock = 1_000_000;
+    const now = () => clock;
+    const repository = new MatchmakingRepository({ now });
+    const service = new MatchmakingService(repository, { now });
+    const gameService = new GameService(repository, {
+        now,
+        randomInt: min => min,
+        turnTimeoutMs: 60 * 1000
+    });
+
+    await service.join(alice);
+    const { match } = await service.join(bob);
+
+    const start = await gameService.getState(alice, match.id);
+    const waiting = start.turnPlayerId === 'alice' ? bob : alice;
+
+    const early = await gameService.getState(waiting, match.id);
+    assert.equal(early.canClaimTimeout, false);
+    assert.equal(
+        early.turnDeadline,
+        new Date(clock + 60 * 1000).toISOString()
+    );
+
+    clock += 60 * 1000;
+
+    const late = await gameService.getState(waiting, match.id);
+    assert.equal(late.canClaimTimeout, true);
+
+    const claimed = await gameService.claimTimeout(waiting, match.id);
+    assert.equal(claimed.status, 'finished');
+    assert.equal(claimed.winnerId, String(waiting.id));
+});

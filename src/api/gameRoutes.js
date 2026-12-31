@@ -63,6 +63,30 @@ export function gameRoutes(userService, gameService) {
         }
     });
 
+    // Reclamar la victoria por tiempo: solo el rival que espera.
+    router.post('/:id/timeout', auth, async (req, res) => {
+        try {
+            const requester = await getRequester(req, res);
+            if (!requester) return;
+
+            const state = await gameService.claimTimeout(
+                requester,
+                req.params.id
+            );
+
+            info(
+                'Victoria por tiempo reclamada',
+                req.params.id,
+                requester.email,
+                state.winnerId
+            );
+
+            res.json(state);
+        } catch (error) {
+            sendError(res, error, logError);
+        }
+    });
+
     // Subir la apuesta: cantidad y cara.
     router.post('/:id/bids', auth, async (req, res) => {
         try {
