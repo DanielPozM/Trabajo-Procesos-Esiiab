@@ -41,6 +41,10 @@ const ERROR_MESSAGES = {
     PAYLOAD_TOO_LARGE: 'La petición es demasiado grande.',
     NOT_FOUND: 'Recurso no encontrado.',
     MATCH_NOT_FOUND: 'La partida no existe o ya ha terminado.',
+    TIMEOUT_NOT_REACHED:
+        'Todavía no se puede reclamar la victoria: el rival aún tiene tiempo para jugar.',
+    CANNOT_CLAIM_TIMEOUT:
+        'Es tu turno: no puedes reclamar la victoria por tiempo.',
     MATCH_CANCELLED:
         'La partida se ha cancelado porque uno de los jugadores ha salido antes de empezar. No cuenta como derrota.',
     MATCH_VERSION_CONFLICT:
@@ -251,6 +255,9 @@ document
     .addEventListener('click', cancelMatchmaking);
 
 document.getElementById('game-leave').addEventListener('click', leaveGame);
+document
+    .getElementById('timeout-claim')
+    .addEventListener('click', claimTimeout);
 
 document
     .getElementById('bid-submit')
@@ -1247,6 +1254,34 @@ function renderLog(state) {
         items.join('') || '<li>Todavía no hay jugadas.</li>';
 }
 
+function renderTimeoutBox(state) {
+    const box = document.getElementById('timeout-box');
+    const countdown = document.getElementById('timeout-countdown');
+    const button = document.getElementById('timeout-claim');
+
+    if (!box) return;
+
+    const waiting =
+        state?.status === 'playing' && !state.canBid && Boolean(state.turnDeadline);
+
+    box.hidden = !waiting;
+
+    if (!waiting) return;
+
+    const remaining = Math.max(
+        0,
+        Math.ceil((Date.parse(state.turnDeadline) - Date.now()) / 1000)
+    );
+
+    if (countdown) {
+        countdown.textContent = state.canClaimTimeout
+            ? 'Tu rival no ha jugado a tiempo.'
+            : `Si tu rival no juega, podrás reclamar la victoria en ${remaining} s.`;
+    }
+
+    if (button) button.disabled = !state.canClaimTimeout;
+}
+
 function updateControls(state) {
     const bidSubmit = document.getElementById('bid-submit');
     const challengeButton = document.getElementById('challenge-button');
@@ -1264,6 +1299,8 @@ function updateControls(state) {
         quantityInput.max = String(state?.totalDice || 1);
     }
     if (faceSelect) faceSelect.disabled = !canBid;
+
+    renderTimeoutBox(state);
 
     if (!hint) return;
 
@@ -1515,6 +1552,24 @@ async function callChallenge() {
 
     try {
         const state = await apiClient.challenge(currentMatchId);
+
+        renderGame(state);
+    } catch (error) {
+        await handleGameActionError(error);
+    } finally {
+        setBusy(button, false);
+        updateControls(currentGameState);
+    }
+}
+
+async function claimTimeout() {
+    if (!currentMatchId || !currentGameState?.canClaimTimeout) return;
+
+    const button = document.getElementById('timeout-claim');
+    setBusy(button, true, 'Reclamando...');
+
+    try {
+        const state = await apiClient.claimTimeout(currentMatchId);
 
         renderGame(state);
     } catch (error) {

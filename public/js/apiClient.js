@@ -170,5 +170,12 @@ export const apiClient = {
             `/api/matches/${encodeURIComponent(matchId)}/abandon`,
             { method: 'POST' }
         );
+    },
+
+    claimTimeout(matchId) {
+        return request(
+            `/api/matches/${encodeURIComponent(matchId)}/timeout`,
+            { method: 'POST' }
+        );
     }
 };

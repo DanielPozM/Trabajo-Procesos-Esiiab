@@ -2,12 +2,15 @@ import {
     applyBid,
     applyChallenge,
     applyForfeit,
+    applyTimeout,
     createGame,
     toPublicGame
 } from './liarsDice.js';
 import { rollDiceColor } from '../lib/diceColors.js';
 import { matchResultFor } from '../lib/playerStats.js';
 import { warn } from '../lib/logger.js';
+
+const DEFAULT_TURN_TIMEOUT_MS = 60 * 1000;
 
 function attachPlayers(state, match) {
     const playersById = new Map(
@@ -48,7 +51,8 @@ export class GameService {
             now = () => Date.now(),
             randomInt,
             rewardRandomInt,
-            userService
+            userService,
+            turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS
         } = {}
     ) {
         this.repository = repository;
@@ -56,6 +60,7 @@ export class GameService {
         this.randomInt = randomInt;
         this.rewardRandomInt = rewardRandomInt;
         this.userService = userService;
+        this.turnTimeoutMs = turnTimeoutMs;
     }
 
     _createGame(playerIds) {
@@ -128,11 +133,22 @@ export class GameService {
     }
 
     _view(match, viewerId) {
+        const playing = match.game?.status === 'playing';
+        const deadline = playing
+            ? Date.parse(match.game.updatedAt) + this.turnTimeoutMs
+            : null;
+        const waitingForRival =
+            playing &&
+            String(match.game.turnPlayerId) !== String(viewerId);
+
         return {
             ...attachPlayers(
                 toPublicGame(match.game, viewerId),
                 match
             ),
+            turnDeadline: deadline ? new Date(deadline).toISOString() : null,
+            canClaimTimeout:
+                waitingForRival && this.now() >= deadline,
             reward: match.reward ? { ...match.reward } : null
         };
     }
@@ -309,6 +325,19 @@ export class GameService {
     abandon(user, matchId) {
         return this._mutate(user, matchId, (game, playerId) =>
             applyForfeit(game, playerId, { now: this.now })
+        );
+    }
+
+    /**
+     * El rival que espera reclama la victoria si el jugador del turno no ha
+     * actuado en el tiempo límite.
+     */
+    claimTimeout(user, matchId) {
+        return this._mutate(user, matchId, (game, playerId) =>
+            applyTimeout(game, playerId, {
+                now: this.now,
+                timeoutMs: this.turnTimeoutMs
+            })
         );
     }
 }

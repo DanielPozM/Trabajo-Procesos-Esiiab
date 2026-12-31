@@ -137,7 +137,8 @@ export const matchmakingService = new MatchmakingService(
 );
 
 export const gameService = new GameService(matchmakingRepository, {
-    userService: service
+    userService: service,
+    turnTimeoutMs: config.game.turnTimeoutMs
 });
 
 app.use('/api/auth', authRoutes(service));

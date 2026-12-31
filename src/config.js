@@ -36,6 +36,8 @@ const matchmakingTtlSeconds = Number(
     process.env.MATCHMAKING_TTL_SECONDS || 120
 );
 
+const turnTimeoutSeconds = Number(process.env.TURN_TIMEOUT_SECONDS || 60);
+
 export const config = {
     isProduction,
     port,
@@ -50,6 +52,9 @@ export const config = {
         ttlMs: matchmakingTtlSeconds * 1000,
         collection: process.env.MATCHMAKING_COLLECTION || 'matchmaking',
         matchesCollection: process.env.MATCHES_COLLECTION || 'matches'
+    },
+    game: {
+        turnTimeoutMs: turnTimeoutSeconds * 1000
     }
 };
 

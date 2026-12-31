@@ -328,6 +328,36 @@ export function applyForfeit(
 }
 
 /**
+ * Reclamar la victoria por tiempo: si el jugador del turno no ha actuado en
+ * `timeoutMs` desde la última jugada, pierde la partida y gana quien esperaba.
+ * Solo puede reclamarlo el rival, nunca quien tiene el turno.
+ */
+export function applyTimeout(
+    game,
+    claimerId,
+    { now = () => Date.now(), timeoutMs } = {}
+) {
+    if (!game || game.status !== 'playing') {
+        return game;
+    }
+
+    const claimer = String(claimerId);
+    const inactiveId = String(game.turnPlayerId);
+
+    if (inactiveId === claimer) {
+        throw new Error('CANNOT_CLAIM_TIMEOUT');
+    }
+
+    const elapsed = now() - Date.parse(game.updatedAt);
+
+    if (!(elapsed >= timeoutMs)) {
+        throw new Error('TIMEOUT_NOT_REACHED');
+    }
+
+    return applyForfeit(game, inactiveId, { now });
+}
+
+/**
  * Vista segura para un jugador: nunca incluye los dados del rival salvo que
  * hayan sido revelados en una acusación.
  */

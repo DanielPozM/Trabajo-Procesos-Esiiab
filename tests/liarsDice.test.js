@@ -6,6 +6,7 @@ import {
     applyBid,
     applyChallenge,
     applyForfeit,
+    applyTimeout,
     createGame,
     nextMinimumBid,
     toPublicGame,
@@ -53,6 +54,63 @@ test('crea una partida con cuatro dados por jugador y turno aleatorio', () => {
         )
     );
     assert.equal(game.turnPlayerId, game.startingPlayerId);
+});
+
+test('reclamar tiempo gana la partida solo cuando el rival ha tardado lo suficiente', () => {
+    const timeoutMs = 60 * 1000;
+    const game = newGame();
+    const turnId = game.turnPlayerId;
+    const waitingId = turnId === 'alice' ? 'bob' : 'alice';
+
+    assert.throws(
+        () =>
+            applyTimeout(game, waitingId, {
+                now: () => clock + timeoutMs - 1,
+                timeoutMs
+            }),
+        /TIMEOUT_NOT_REACHED/
+    );
+
+    const finished = applyTimeout(game, waitingId, {
+        now: () => clock + timeoutMs,
+        timeoutMs
+    });
+
+    assert.equal(finished.status, 'finished');
+    assert.equal(finished.winnerId, waitingId);
+    assert.equal(finished.forfeitedBy, turnId);
+});
+
+test('quien tiene el turno no puede reclamar el tiempo', () => {
+    const timeoutMs = 60 * 1000;
+    const game = newGame();
+
+    assert.throws(
+        () =>
+            applyTimeout(game, game.turnPlayerId, {
+                now: () => clock + timeoutMs * 10,
+                timeoutMs
+            }),
+        /CANNOT_CLAIM_TIMEOUT/
+    );
+});
+
+test('una partida terminada no cambia al reclamar el tiempo', () => {
+    const timeoutMs = 60 * 1000;
+    const game = newGame();
+    const waitingId = game.turnPlayerId === 'alice' ? 'bob' : 'alice';
+    const finished = applyTimeout(game, waitingId, {
+        now: () => clock + timeoutMs,
+        timeoutMs
+    });
+
+    assert.equal(
+        applyTimeout(finished, waitingId, {
+            now: () => clock + timeoutMs * 2,
+            timeoutMs
+        }),
+        finished
+    );
 });
 
 test('exige exactamente dos jugadores distintos', () => {
