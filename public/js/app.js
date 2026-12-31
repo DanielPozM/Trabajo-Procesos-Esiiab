@@ -42,6 +42,9 @@ const ERROR_MESSAGES = {
     PAYLOAD_TOO_LARGE: 'La petición es demasiado grande.',
     NOT_FOUND: 'Recurso no encontrado.',
     MATCH_NOT_FOUND: 'La partida no existe o ya ha terminado.',
+    NICKNAME_INVALID:
+        'El nickname debe tener entre 2 y 24 caracteres: letras, números, espacios, guiones, puntos o guiones bajos.',
+    NICKNAME_TAKEN: 'Ese nickname ya lo usa otro jugador.',
     TIMEOUT_NOT_REACHED:
         'Todavía no se puede reclamar la victoria: el rival aún tiene tiempo para jugar.',
     CANNOT_CLAIM_TIMEOUT:
@@ -426,6 +429,10 @@ document
     .getElementById('header-logout')
     .addEventListener('click', logout);
 
+document
+    .getElementById('nickname-form')
+    .addEventListener('submit', saveNickname);
+
 // ========================================
 // DASHBOARD
 // ========================================
@@ -438,6 +445,9 @@ async function showDashboard(user) {
     showView(dashboardView);
     updateHeader(user);
     loadStats();
+
+    const nicknameInput = document.getElementById('nickname-input');
+    if (nicknameInput) nicknameInput.value = user.nickname || '';
 
     if (user.role === 'admin') {
         if (usersTitle) usersTitle.textContent = 'Usuarios registrados';
@@ -455,6 +465,28 @@ async function showDashboard(user) {
         }
 
         renderUsers([user], user);
+    }
+}
+
+async function saveNickname(event) {
+    event.preventDefault();
+
+    const input = document.getElementById('nickname-input');
+    const button = document.getElementById('nickname-submit');
+
+    setBusy(button, true, 'Guardando...');
+
+    try {
+        const updated = await apiClient.setNickname(input.value);
+
+        currentUser = { ...currentUser, nickname: updated.nickname };
+        input.value = updated.nickname || '';
+        showAlert('Nickname guardado. Se usará en tus próximas partidas.');
+    } catch (error) {
+        console.error(error);
+        showAlert(messageFor(error), 'error');
+    } finally {
+        setBusy(button, false);
     }
 }
 

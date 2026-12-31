@@ -16,6 +16,9 @@ import { MATCH_RESULTS, publicStats } from '../lib/playerStats.js';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 72;
+const NICKNAME_MIN_LENGTH = 2;
+const NICKNAME_MAX_LENGTH = 24;
+const NICKNAME_RE = /^[\p{L}\p{N}_. -]+$/u;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
 function normalizeEmail(email) {
@@ -433,6 +436,45 @@ export class UserService {
         info('Color de dados seleccionado', updated.email, normalized);
 
         return diceColorState(updated);
+    }
+
+    /**
+     * Nombre visible en la mesa y en las estadísticas. Es único sin distinguir
+     * mayúsculas, para que nadie se haga pasar por otro jugador.
+     */
+    async setNickname(id, nickname) {
+        const normalized = String(nickname || '').trim();
+
+        if (
+            normalized.length < NICKNAME_MIN_LENGTH ||
+            normalized.length > NICKNAME_MAX_LENGTH ||
+            !NICKNAME_RE.test(normalized)
+        ) {
+            throw new Error('NICKNAME_INVALID');
+        }
+
+        const user = await this.repository.findById(id);
+
+        if (!user) throw new Error('USER_NOT_FOUND');
+
+        const wanted = normalized.toLowerCase();
+        const taken = (await this.repository.findAll()).some(
+            other =>
+                String(other.id) !== String(id) &&
+                String(other.nickname || '').toLowerCase() === wanted
+        );
+
+        if (taken) throw new Error('NICKNAME_TAKEN');
+
+        const updated = await this.repository.updateById(id, {
+            nickname: normalized
+        });
+
+        if (!updated) throw new Error('USER_NOT_FOUND');
+
+        info('Nickname actualizado', updated.email, normalized);
+
+        return publicUser(updated);
     }
 
     /**

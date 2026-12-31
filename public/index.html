@@ -941,6 +941,24 @@
             margin-top: 14px;
         }
 
+        .nickname-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px;
+        }
+
+        .nickname-form label {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1 1 260px;
+        }
+
+        .nickname-form input {
+            max-width: 100%;
+        }
+
 
         .game-hint {
             margin-top: 12px;
@@ -2243,6 +2261,40 @@
                         </div>
 
                     </div>
+
+                </div>
+
+
+                <div class="dashboard-section">
+
+                    <h2>
+                        Tu nombre en la mesa
+                    </h2>
+
+                    <form id="nickname-form"
+                          class="nickname-form">
+
+                        <label for="nickname-input">
+                            Nickname (2 a 24 caracteres)
+
+                            <input id="nickname-input"
+                                   type="text"
+                                   maxlength="24"
+                                   autocomplete="off"
+                                   placeholder="Sin nickname: se usa tu correo">
+                        </label>
+
+                        <button id="nickname-submit"
+                                class="btn btn-primary"
+                                type="submit">
+                            Guardar
+                        </button>
+
+                    </form>
+
+                    <p class="game-hint">
+                        Es único y no distingue mayúsculas. Se usa en la mesa y en tus estadísticas.
+                    </p>
 
                 </div>
 
