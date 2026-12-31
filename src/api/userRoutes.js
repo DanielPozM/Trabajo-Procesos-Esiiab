@@ -87,6 +87,20 @@ export function userRoutes(service) {
         }
     });
 
+    // Cambiar el nickname visible del propio usuario.
+    router.patch('/me/nickname', auth, async (req, res) => {
+        try {
+            const requester = await getRequester(req, res);
+            if (!requester) return;
+
+            res.json(
+                await service.setNickname(requester.id, req.body?.nickname)
+            );
+        } catch (error) {
+            sendError(res, error, logError);
+        }
+    });
+
     // Comprobar si un usuario está activo: solo administrador.
     router.get('/:id/active', auth, async (req, res) => {
         try {

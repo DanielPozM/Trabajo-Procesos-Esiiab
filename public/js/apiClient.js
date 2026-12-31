@@ -172,6 +172,13 @@ export const apiClient = {
         );
     },
 
+    setNickname(nickname) {
+        return request(
+            '/api/users/me/nickname',
+            jsonOptions('PATCH', { nickname })
+        );
+    },
+
     claimTimeout(matchId) {
         return request(
             `/api/matches/${encodeURIComponent(matchId)}/timeout`,

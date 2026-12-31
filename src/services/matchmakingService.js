@@ -45,7 +45,7 @@ export class MatchmakingService {
         return {
             userId: String(user.id),
             email: String(user.email),
-            displayName: displayNameFor(user.email),
+            displayName: user.nickname || displayNameFor(user.email),
             diceColor: selectedDiceColor(user),
             joinedAt: now,
             lastSeenAt: now
