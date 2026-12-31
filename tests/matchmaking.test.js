@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { MatchmakingRepository } from '../src/repositories/matchmakingRepository.js';
 import { MatchmakingService } from '../src/services/matchmakingService.js';
+import { GameService } from '../src/services/gameService.js';
 
 const alice = { id: 'alice', email: 'alice@test.com' };
 const bob = { id: 'bob', email: 'bob@test.com' };
@@ -152,4 +153,57 @@ test('la partida no expone datos internos de los usuarios', async () => {
     ]);
 
     assert.equal(match.players[0].passwordHash, undefined);
+});
+
+test('salir de la búsqueda cancela la partida si todavía no ha empezado', async () => {
+    const { service, repository } = makeService();
+    const gameService = new GameService(repository, {
+        now: () => 1_000_000,
+        randomInt: min => min
+    });
+
+    await service.join(alice);
+    const { match } = await service.join(bob);
+
+    await service.leave(alice);
+
+    assert.equal((await repository.getMatch(match.id)).status, 'cancelled');
+    await assert.rejects(
+        () => gameService.getState(bob, match.id),
+        { message: 'MATCH_CANCELLED' }
+    );
+});
+
+test('salir de la búsqueda no cancela una partida que ya tiene jugadas', async () => {
+    const { service, repository } = makeService();
+    const gameService = new GameService(repository, {
+        now: () => 1_000_000,
+        randomInt: min => min
+    });
+
+    await service.join(alice);
+    const { match } = await service.join(bob);
+
+    const state = await gameService.getState(alice, match.id);
+    const turnUser = state.turnPlayerId === 'alice' ? alice : bob;
+    await gameService.placeBid(turnUser, match.id, { quantity: 1, face: 1 });
+
+    await service.leave(alice);
+
+    assert.equal((await repository.getMatch(match.id)).status, 'active');
+});
+
+test('tras cancelar, el jugador puede volver a buscar partida', async () => {
+    const { service } = makeService();
+
+    await service.join(alice);
+    await service.join(bob);
+    await service.leave(alice);
+
+    const waiting = await service.join(carol);
+    assert.equal(waiting.status, 'waiting');
+
+    const again = await service.join(alice);
+    assert.equal(again.status, 'matched');
+    assert.equal(again.match.status, 'active');
 });

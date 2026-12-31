@@ -1,3 +1,5 @@
+import { isUnstarted } from '../lib/matchState.js';
+
 const DEFAULT_TTL_MS = 2 * 60 * 1000;
 const LAST_SEEN_UPDATE_MS = 10 * 1000;
 const QUEUE_DOCUMENT_ID = 'queue';
@@ -213,6 +215,33 @@ export class MatchmakingRepositoryFirestore {
                 updatedAt: now
             });
 
+            return true;
+        });
+    }
+
+    /**
+     * Cancela la partida activa del jugador si todavía no ha empezado. La
+     * comprobación y el cambio van en una transacción para no pisar una jugada
+     * que llegue a la vez.
+     */
+    async cancelUnstartedMatch(userId) {
+        const active = await this._findActiveMatch(userId);
+
+        if (!active || !isUnstarted(active)) {
+            return false;
+        }
+
+        const matchRef = this.matchesCollection.doc(String(active.id));
+
+        return this.client.runTransaction(async transaction => {
+            const snapshot = await transaction.get(matchRef);
+            const match = snapshot.exists ? snapshot.data() || {} : null;
+
+            if (!match || match.status !== 'active' || !isUnstarted(match)) {
+                return false;
+            }
+
+            transaction.set(matchRef, { ...match, status: 'cancelled' });
             return true;
         });
     }
