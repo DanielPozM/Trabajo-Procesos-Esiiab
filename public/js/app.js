@@ -41,6 +41,8 @@ const ERROR_MESSAGES = {
     PAYLOAD_TOO_LARGE: 'La petición es demasiado grande.',
     NOT_FOUND: 'Recurso no encontrado.',
     MATCH_NOT_FOUND: 'La partida no existe o ya ha terminado.',
+    MATCH_CANCELLED:
+        'La partida se ha cancelado porque uno de los jugadores ha salido antes de empezar. No cuenta como derrota.',
     MATCH_VERSION_CONFLICT:
         'La partida ha cambiado. Se ha actualizado la mesa.',
     GAME_FINISHED: 'La partida ya ha terminado.',
@@ -1431,6 +1433,7 @@ async function pollGame() {
 
         if (
             error.code === 'MATCH_NOT_FOUND' ||
+            error.code === 'MATCH_CANCELLED' ||
             error.code === 'FORBIDDEN'
         ) {
             stopGamePolling();
@@ -1537,7 +1540,10 @@ async function abandonCurrentGame() {
         await apiClient.abandonGame(matchId);
     } catch (error) {
         console.error(error);
-        showAlert(messageFor(error), 'error');
+
+        if (error.code !== 'MATCH_CANCELLED') {
+            showAlert(messageFor(error), 'error');
+        }
     }
 }
 

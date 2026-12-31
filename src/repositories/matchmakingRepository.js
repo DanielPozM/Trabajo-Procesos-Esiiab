@@ -1,3 +1,5 @@
+import { isUnstarted } from '../lib/matchState.js';
+
 const DEFAULT_TTL_MS = 2 * 60 * 1000;
 const LAST_SEEN_UPDATE_MS = 10 * 1000;
 
@@ -127,6 +129,21 @@ export class MatchmakingRepository {
 
     async leave(userId) {
         return this.entries.delete(String(userId));
+    }
+
+    /**
+     * Cancela la partida activa del jugador si todavía no ha empezado. Así el
+     * rival no se queda esperando en una mesa vacía ni cuenta una derrota.
+     */
+    async cancelUnstartedMatch(userId) {
+        const match = this._findActiveMatch(userId);
+
+        if (!match || !isUnstarted(match)) {
+            return false;
+        }
+
+        match.status = 'cancelled';
+        return true;
     }
 
     async getMatch(matchId) {

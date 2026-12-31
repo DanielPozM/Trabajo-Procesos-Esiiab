@@ -83,6 +83,10 @@ export class GameService {
             throw new Error('FORBIDDEN');
         }
 
+        if (match.status === 'cancelled') {
+            throw new Error('MATCH_CANCELLED');
+        }
+
         return match;
     }
 

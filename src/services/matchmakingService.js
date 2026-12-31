@@ -82,6 +82,7 @@ export class MatchmakingService {
         }
 
         await this.repository.leave(String(user.id));
+        await this.repository.cancelUnstartedMatch(String(user.id));
 
         return { status: 'idle' };
     }
