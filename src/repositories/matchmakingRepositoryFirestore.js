@@ -54,6 +54,7 @@ export class MatchmakingRepositoryFirestore {
     async _findActiveMatch(userId) {
         const snapshot = await this.matchesCollection
             .where('playerIds', 'array-contains', String(userId))
+            .where('status', '==', 'active')
             .limit(10)
             .get();
 
